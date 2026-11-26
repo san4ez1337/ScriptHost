@@ -1,93 +1,91 @@
 # ScriptHost
 
-**Native ActiveX Script Host written in pure C for Windows x64.**
+**Нативный хост ActiveX Script, написанный на чистом C для Windows x64.**
 
-ScriptHost is a native Windows application designed to host the Microsoft JScript engine using the Windows Active Scripting API.
+ScriptHost — это нативное приложение для Windows, предназначенное для размещения и выполнения движка Microsoft JScript с использованием API Windows Active Scripting.
 
-## Features
+## Возможности
 
-- COM initialization and management.
-- JScript Engine instantiation through `CoCreateInstance`.
-- Custom `IActiveScriptSite` implementation.
-- `IActiveScriptParse64` interface integration.
-- JavaScript expression execution.
-- Retrieving execution results through `VARIANT`.
-- COM resource lifecycle management.
+- Инициализация и управление COM.
+- Создание экземпляра движка JScript через `CoCreateInstance`.
+- Собственная реализация интерфейса `IActiveScriptSite`.
+- Интеграция с интерфейсом `IActiveScriptParse64`.
+- Выполнение JavaScript-выражений.
+- Получение результатов выполнения через `VARIANT`.
+- Управление жизненным циклом COM-объектов и освобождение ресурсов.
 
-## Technology Stack
+## Технологический стек
 
-| Component | Technology |
+| Компонент | Технология |
 |---|---|
-| Language | C |
-| Platform | Windows x64 |
-| Compiler | LLVM Clang (`clang-cl`) |
-| Build environment | Visual Studio Build Tools |
+| Язык программирования | C |
+| Платформа | Windows x64 |
+| Компилятор | LLVM Clang (`clang-cl`) |
+| Среда сборки | Visual Studio Build Tools |
 | API | Windows COM / Active Scripting |
-| Script Engine | Microsoft JScript |
+| Скриптовый движок | Microsoft JScript |
 
-## Dependencies
+## Зависимости
 
-### Development tools
+### Инструменты разработки
 
 - Windows 10/11 SDK
 - Visual Studio Build Tools
 - LLVM Clang
 
-### Windows libraries
+### Библиотеки Windows
 
 - `Ole32.lib`
 - `OleAut32.lib`
 
-### System components
+### Системные компоненты
 
 - COM
 - Windows Active Scripting API
 - Microsoft JScript Engine (`jscript.dll`)
 
-No third-party libraries are currently required.
+На данный момент сторонние библиотеки не требуются.
 
-## Building
+## Сборка
 
-Clone the repository:
+Клонируйте репозиторий:
 
 ```powershell
-git clone <repository-url>
+git clone https://github.com/san4ez1337/ScriptHost.git
 cd ScriptHost
 ```
 
-Run the build script:
+Запустите скрипт сборки:
 
 ```powershell
 .\build.bat
 ```
 
-The executable will be generated at:
+После успешной сборки исполняемый файл будет находиться по следующему пути:
 
 ```text
 build/ScriptHost.exe
 ```
 
-Note: `build.bat` currently contains machine-specific paths to LLVM and Visual Studio Build Tools. Adjust them if your installation differs.
-
-## Running
+## Запуск
 
 ```powershell
 .\build\ScriptHost.exe
 ```
 
-The current version executes a test JavaScript expression:
+В текущей версии выполняется тестовое JavaScript-выражение:
 
 ```javascript
 10 + 20
 ```
 
-Expected result:
+Ожидаемый результат:
 
 ```text
 [RESULT] 30
 ```
 
-## Project Structure
+## Структура проекта
 
 ```text
 ScriptHost/
@@ -102,30 +100,31 @@ ScriptHost/
 └── .gitignore
 ```
 
-## Development Status
+## Статус разработки
 
-**Current version: 0.2 — Early Development**
+**Текущая версия: 0.2 — ранняя стадия разработки.**
 
-Implemented:
+Реализовано:
 
-- COM initialization.
-- JScript Engine creation.
-- Script Site implementation.
-- JavaScript expression execution.
+- Инициализация COM.
+- Создание экземпляра движка JScript.
+- Реализация Script Site (`IActiveScriptSite`).
+- Выполнение JavaScript-выражений.
+- Получение и обработка результатов выполнения.
 
-Planned:
+В планах:
 
-- Custom `IDispatch` host objects.
-- `App.Log()` functionality.
-- JavaScript file execution.
-- Improved exception handling.
-- Portable build configuration.
-- Automated tests.
+- Собственные хост-объекты на основе `IDispatch`.
+- Реализация функциональности `App.Log()`.
+- Выполнение JavaScript-файлов.
+- Улучшенная обработка исключений.
+- Переносимая конфигурация сборки.
+- Автоматизированное тестирование.
 
-## Limitations
+## Ограничения
 
-ScriptHost currently uses the legacy Microsoft JScript engine.
+В настоящее время ScriptHost использует устаревший скриптовый движок Microsoft JScript.
 
-It is not a Node.js or modern ECMAScript runtime.
+Он не является средой выполнения Node.js или современным движком ECMAScript.
 
-Untrusted scripts should not be executed. The current implementation does not provide a security sandbox.
+**Не рекомендуется выполнять недоверенные скрипты.** Текущая реализация не предоставляет изолированную среду выполнения (песочницу), которая могла бы защитить систему от потенциально опасного кода.
