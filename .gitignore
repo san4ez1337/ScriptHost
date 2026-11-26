@@ -1,0 +1,37 @@
+
+# Build artifacts
+build/*
+!build/.gitkeep
+
+# Object files
+*.obj
+*.o
+
+# Debug files
+*.pdb
+*.ilk
+*.idb
+
+# Executables
+*.exe
+*.dll
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+
+# VS Code
+.vscode/*.local.json
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Git
+*.orig
