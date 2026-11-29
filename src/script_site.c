@@ -1,4 +1,4 @@
-//#define COBJMACROS
+#define COBJMACROS
 
 #include <stdio.h>
 #include <windows.h>
@@ -172,6 +172,7 @@ static HRESULT STDMETHODCALLTYPE Site_GetLCID(
     return S_OK;
 }
 
+
 static HRESULT STDMETHODCALLTYPE Site_GetItemInfo(
     IActiveScriptSite *This,
     LPCOLESTR pstrName,
@@ -182,49 +183,46 @@ static HRESULT STDMETHODCALLTYPE Site_GetItemInfo(
 {
     ScriptSite *site = GetSite(This);
 
-    if (pstrName == NULL)
-        return E_INVALIDARG;
-
     if (ppiunkItem != NULL)
         *ppiunkItem = NULL;
 
     if (ppti != NULL)
         *ppti = NULL;
 
+    if (pstrName == NULL)
+        return E_INVALIDARG;
+
     if (_wcsicmp(pstrName, L"App") != 0)
         return TYPE_E_ELEMENTNOTFOUND;
 
+    if ((dwReturnMask & SCRIPTINFO_IUNKNOWN) != 0 &&
+        ppiunkItem == NULL)
+        return E_POINTER;
+
+    if ((dwReturnMask & SCRIPTINFO_ITYPEINFO) != 0 &&
+        ppti == NULL)
+        return E_POINTER;
+
+    /*
+     * App does not provide ITypeInfo.
+     * The corresponding output remains NULL.
+     */
+
     if ((dwReturnMask & SCRIPTINFO_IUNKNOWN) != 0)
     {
-        if (ppiunkItem == NULL)
-            return E_POINTER;
-
         if (site->app == NULL)
             return E_UNEXPECTED;
 
-        /*
-         * Передаём движку интерфейс IDispatch.
-         * Увеличиваем счётчик ссылок, поскольку
-         * движок получает собственную ссылку.
-         */
-
-        site->app->lpVtbl->AddRef(site->app);
-
-        *ppiunkItem = (IUnknown *)site->app;
-    }
-
-    if ((dwReturnMask & SCRIPTINFO_ITYPEINFO) != 0)
-    {
-        /*
-         * TypeInfo пока не реализован.
-         * Для нашего JScript-объекта достаточно IDispatch.
-         */
-
-        return TYPE_E_ELEMENTNOTFOUND;
+        return site->app->lpVtbl->QueryInterface(
+            site->app,
+            &IID_IUnknown,
+            (void **)ppiunkItem
+        );
     }
 
     return S_OK;
 }
+
 
 static HRESULT STDMETHODCALLTYPE Site_GetDocVersionString(
     IActiveScriptSite *This,
