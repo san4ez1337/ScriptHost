@@ -1,5 +1,3 @@
-#define COBJMACROS
-
 #include <stdio.h>
 #include <windows.h>
 #include <ole2.h>
