@@ -152,6 +152,7 @@ echo [INFO] Compiling ScriptHost...
     /Fe:"%BUILD_DIR%\ScriptHost.exe" ^
     "%PROJECT%src\main.c" ^
     "%PROJECT%src\script_site.c" ^
+    "%PROJECT%src\app_object.c" ^
     "%PROJECT%src\script_runner.c" ^
     /link Ole32.lib OleAut32.lib
 

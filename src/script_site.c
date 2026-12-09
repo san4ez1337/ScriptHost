@@ -12,6 +12,7 @@ typedef struct ScriptSite
 {
     IActiveScriptSite iface;
     LONG refCount;
+    IDispatch *app;
 } ScriptSite;
 
 /* Forward declarations */
@@ -141,6 +142,12 @@ static ULONG STDMETHODCALLTYPE Site_Release(
 
     if (count == 0)
     {
+        if (site->app != NULL)
+        {
+            site->app->lpVtbl->Release(site->app);
+            site->app = NULL;
+        }
+    
         HeapFree(GetProcessHeap(), 0, site);
         return 0;
     }
@@ -173,25 +180,48 @@ static HRESULT STDMETHODCALLTYPE Site_GetItemInfo(
     ITypeInfo **ppti
 )
 {
-    (void)This;
-    (void)pstrName;
+    ScriptSite *site = GetSite(This);
 
-    if (ppiunkItem)
+    if (pstrName == NULL)
+        return E_INVALIDARG;
+
+    if (ppiunkItem != NULL)
         *ppiunkItem = NULL;
 
-    if (ppti)
+    if (ppti != NULL)
         *ppti = NULL;
 
-    /*
-       No named objects are registered yet.
-       We will implement App later.
-    */
-
-    if (dwReturnMask & SCRIPTINFO_IUNKNOWN)
+    if (_wcsicmp(pstrName, L"App") != 0)
         return TYPE_E_ELEMENTNOTFOUND;
 
-    if (dwReturnMask & SCRIPTINFO_ITYPEINFO)
+    if ((dwReturnMask & SCRIPTINFO_IUNKNOWN) != 0)
+    {
+        if (ppiunkItem == NULL)
+            return E_POINTER;
+
+        if (site->app == NULL)
+            return E_UNEXPECTED;
+
+        /*
+         * Передаём движку интерфейс IDispatch.
+         * Увеличиваем счётчик ссылок, поскольку
+         * движок получает собственную ссылку.
+         */
+
+        site->app->lpVtbl->AddRef(site->app);
+
+        *ppiunkItem = (IUnknown *)site->app;
+    }
+
+    if ((dwReturnMask & SCRIPTINFO_ITYPEINFO) != 0)
+    {
+        /*
+         * TypeInfo пока не реализован.
+         * Для нашего JScript-объекта достаточно IDispatch.
+         */
+
         return TYPE_E_ELEMENTNOTFOUND;
+    }
 
     return S_OK;
 }
@@ -295,6 +325,7 @@ static HRESULT STDMETHODCALLTYPE Site_OnLeaveScript(
 /* Public constructor */
 
 HRESULT ScriptSite_Create(
+    IDispatch *app,
     IActiveScriptSite **ppSite
 )
 {
@@ -302,6 +333,9 @@ HRESULT ScriptSite_Create(
         return E_POINTER;
 
     *ppSite = NULL;
+
+    if (app == NULL)
+        return E_INVALIDARG;
 
     ScriptSite *site = HeapAlloc(
         GetProcessHeap(),
@@ -314,6 +348,15 @@ HRESULT ScriptSite_Create(
 
     site->iface.lpVtbl = &g_SiteVtbl;
     site->refCount = 1;
+
+    site->app = app;
+
+    /*
+     * ScriptSite сохраняет собственную ссылку
+     * на COM-объект App.
+     */
+
+    site->app->lpVtbl->AddRef(site->app);
 
     *ppSite = &site->iface;
 
