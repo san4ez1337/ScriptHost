@@ -284,13 +284,13 @@ static HRESULT ScriptRunner_Run(
     {
         PrintHRESULT(L"ParseScriptText", hr);
 
-        if (exceptionInfo.bstrDescription != NULL)
-        {
-            wprintf(
-                L"[JS ERROR] %ls\n",
-                exceptionInfo.bstrDescription
-            );
-        }
+        // if (exceptionInfo.bstrDescription != NULL)
+        // {
+        //     wprintf(
+        //         L"[JS ERROR] %ls\n",
+        //         exceptionInfo.bstrDescription
+        //     );
+        // }
 
         result = hr;
         goto cleanup;
@@ -409,7 +409,11 @@ HRESULT ScriptRunner_RunFile(const wchar_t *filePath)
         goto cleanup;
     }
 
-    rewind(file);
+    if (fseek(file, 0, SEEK_SET) != 0)
+    {
+        hr = E_FAIL;
+        goto cleanup;
+    }
 
     /*
      * 3. Read file into byte buffer

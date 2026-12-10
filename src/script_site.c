@@ -3,6 +3,8 @@
 #include <ole2.h>
 #include <oleauto.h>
 #include <activscp.h>
+#include <stdlib.h>
+#include <wchar.h>
 
 #include "script_site.h"
 
@@ -70,6 +72,8 @@ static HRESULT STDMETHODCALLTYPE Site_OnEnterScript(
 static HRESULT STDMETHODCALLTYPE Site_OnLeaveScript(
     IActiveScriptSite *This
 );
+
+static void PrintWideString(const wchar_t *text);
 
 /* IActiveScriptSite vtable */
 
@@ -181,30 +185,33 @@ static HRESULT STDMETHODCALLTYPE Site_GetItemInfo(
 {
     ScriptSite *site = GetSite(This);
 
-    if (ppiunkItem != NULL)
-        *ppiunkItem = NULL;
-
-    if (ppti != NULL)
-        *ppti = NULL;
-
     if (pstrName == NULL)
         return E_INVALIDARG;
 
     if (_wcsicmp(pstrName, L"App") != 0)
         return TYPE_E_ELEMENTNOTFOUND;
 
-    if ((dwReturnMask & SCRIPTINFO_IUNKNOWN) != 0 &&
-        ppiunkItem == NULL)
-        return E_POINTER;
+    if ((dwReturnMask & SCRIPTINFO_IUNKNOWN) != 0)
+    {
+        if (ppiunkItem == NULL)
+            return E_POINTER;
 
-    if ((dwReturnMask & SCRIPTINFO_ITYPEINFO) != 0 &&
-        ppti == NULL)
-        return E_POINTER;
+        *ppiunkItem = NULL;
+    }
 
-    /*
-     * App does not provide ITypeInfo.
-     * The corresponding output remains NULL.
-     */
+    if ((dwReturnMask & SCRIPTINFO_ITYPEINFO) != 0)
+    {
+        if (ppti == NULL)
+            return E_POINTER;
+
+        *ppti = NULL;
+
+        /*
+         * App предоставляет IDispatch,
+         * но не предоставляет ITypeInfo.
+         */
+        return TYPE_E_ELEMENTNOTFOUND;
+    }
 
     if ((dwReturnMask & SCRIPTINFO_IUNKNOWN) != 0)
     {
@@ -218,7 +225,7 @@ static HRESULT STDMETHODCALLTYPE Site_GetItemInfo(
         );
     }
 
-    return S_OK;
+    return E_INVALIDARG;
 }
 
 
@@ -274,28 +281,69 @@ static HRESULT STDMETHODCALLTYPE Site_OnScriptError(
 {
     (void)This;
 
+    if (pScriptError == NULL)
+        return E_POINTER;
+
     EXCEPINFO info = { 0 };
 
-    if (pScriptError != NULL &&
-        SUCCEEDED(IActiveScriptError_GetExceptionInfo(
+    DWORD sourceContext = 0;
+    ULONG lineNumber = 0;
+    LONG characterPosition = 0;
+
+    BSTR sourceLine = NULL;
+
+    HRESULT infoHr =
+        pScriptError->lpVtbl->GetExceptionInfo(
             pScriptError,
-            &info)))
+            &info
+        );
+
+    HRESULT positionHr =
+        pScriptError->lpVtbl->GetSourcePosition(
+            pScriptError,
+            &sourceContext,
+            &lineNumber,
+            &characterPosition
+        );
+        (void)sourceContext;
+
+    HRESULT lineHr =
+        pScriptError->lpVtbl->GetSourceLineText(
+            pScriptError,
+            &sourceLine
+        );
+
+    wprintf(L"\n[JScript ERROR]\n");
+
+    if (SUCCEEDED(infoHr) && info.bstrDescription != NULL)
     {
-        wprintf(L"[JScript ERROR] ");
+        printf("Description: ");
+        fflush(stdout);
 
-        if (info.bstrDescription)
-            wprintf(L"%ls", info.bstrDescription);
-
-        wprintf(L"\n");
-
-        SysFreeString(info.bstrSource);
-        SysFreeString(info.bstrDescription);
-        SysFreeString(info.bstrHelpFile);
+        PrintWideString(info.bstrDescription);
+        PrintWideString(L"\n");
     }
-    else
+
+    if (SUCCEEDED(positionHr))
     {
-        wprintf(L"[JScript ERROR] Unknown script error.\n");
+        wprintf(
+            L"Line: %lu\n",
+            (unsigned long)(lineNumber + 1)
+        );
+
+        wprintf(
+            L"Position: %ld\n",
+            (long)(characterPosition + 1)
+        );
     }
+
+    if (SUCCEEDED(lineHr) && sourceLine != NULL)
+        wprintf(L"Source: %ls\n", sourceLine);
+
+    SysFreeString(info.bstrSource);
+    SysFreeString(info.bstrDescription);
+    SysFreeString(info.bstrHelpFile);
+    SysFreeString(sourceLine);
 
     return S_OK;
 }
@@ -357,4 +405,64 @@ HRESULT ScriptSite_Create(
     *ppSite = &site->iface;
 
     return S_OK;
+}
+
+static void PrintWideString(const wchar_t *text)
+{
+    if (text == NULL)
+        return;
+
+    HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+
+    DWORD mode;
+
+    if (GetConsoleMode(hConsole, &mode))
+    {
+        DWORD written;
+
+        WriteConsoleW(
+            hConsole,
+            text,
+            (DWORD)wcslen(text),
+            &written,
+            NULL
+        );
+
+        return;
+    }
+
+    /* Если вывод перенаправлен в файл или конвейер — UTF-8. */
+    int size = WideCharToMultiByte(
+        CP_UTF8,
+        0,
+        text,
+        -1,
+        NULL,
+        0,
+        NULL,
+        NULL
+    );
+
+    if (size <= 1)
+        return;
+
+    char *buffer = malloc((size_t)size);
+
+    if (buffer == NULL)
+        return;
+
+    WideCharToMultiByte(
+        CP_UTF8,
+        0,
+        text,
+        -1,
+        buffer,
+        size,
+        NULL,
+        NULL
+    );
+
+    fwrite(buffer, 1, (size_t)(size - 1), stdout);
+
+    free(buffer);
 }
